@@ -27,6 +27,33 @@
   var f = document.createElement('iframe');
   f.id = 'app'; f.title = '출퇴근'; f.allow = 'geolocation *'; f.referrerPolicy = 'no-referrer';
   f.src = APP + '?k=' + m[1] + '&f=1';
+
+  // 앱이 다 그려질 때까지 로고를 보여 줌. 앱이 신호를 안 보내도 화면이 온 뒤 1.5초면 걷음
+  // 숫자는 잰 값이 아니라 어림. 이 폰에서 지난번에 열린 시간에 맞춰 올라가고, 앱이 뜨면 바로 100%
+  var t0 = Date.now(), took = 3000, over = false;
+  try { took = Math.min(Math.max(Number(localStorage.getItem('took')) || took, 800), 15000); } catch (e) {}
+  // 숫자만큼 로고가 위에서 아래로 채워짐
+  var show = function (n, say) {
+    $('pct').textContent = n + '%'; $('say').textContent = say;
+    $('fill').style.clipPath = 'inset(0 0 ' + (100 - n) + '% 0)';
+  };
+  var step = setInterval(function () {
+    var n = Math.floor(96 * (1 - Math.exp(-2.2 * (Date.now() - t0) / took)));
+    show(n, n < 40 ? '연결 중' : '불러오는 중');
+  }, 50);
+  var ready = function () {
+    if (over) return;
+    over = true; clearInterval(step);
+    show(100, '불러오는 중');
+    $('wait').className = 'done';
+    setTimeout(function () { $('wait').hidden = true; }, 280);
+    try { localStorage.setItem('took', Date.now() - t0); } catch (e) {}
+  };
+  addEventListener('message', function (e) {
+    if (e.data === 'attend-ready' && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) ready();
+  });
+  f.onload = function () { setTimeout(ready, 1500); };
+  $('wait').hidden = false;
   document.body.appendChild(f);
 
   // 홈 화면에서 연 게 아니면 추가하는 법을 한 줄로 알려 줌
